@@ -1,0 +1,25 @@
+{
+  "name": "unified-backend-practices",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Единое приложение: практики 19–23 (PostgreSQL, MongoDB, RBAC+Redis, балансировка, Docker)",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "express": "^4.21.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.9.5",
+    "pg": "^8.13.1",
+    "pg-hstore": "^2.3.4",
+    "redis": "^4.7.0",
+    "sequelize": "^6.37.5",
+    "cors": "^2.8.5"
+  }
+}

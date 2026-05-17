@@ -1,0 +1,154 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: appdb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    networks: [appnet]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d appdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  mongo:
+    image: mongo:7
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongodata:/data/db
+    networks: [appnet]
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks: [appnet]
+
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_started
+      redis:
+        condition: service_started
+    environment:
+      PORT: 3000
+      HOST: 0.0.0.0
+      INSTANCE_ID: single
+      DATABASE_URL: postgres://app:app@postgres:5432/appdb
+      MONGO_URI: mongodb://mongo:27017/crm_demo
+      REDIS_URL: redis://redis:6379
+      ENABLE_REDIS: "true"
+      SEED_ADMIN_USER: admin
+      SEED_ADMIN_PASS: admin123
+    ports:
+      - "3000:3000"
+    networks: [appnet]
+
+  backend1:
+    profiles: [lb]
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_started
+      redis:
+        condition: service_started
+    environment:
+      PORT: 3000
+      HOST: 0.0.0.0
+      INSTANCE_ID: backend-1
+      DATABASE_URL: postgres://app:app@postgres:5432/appdb
+      MONGO_URI: mongodb://mongo:27017/crm_demo
+      REDIS_URL: redis://redis:6379
+      ENABLE_REDIS: "true"
+      SEED_ADMIN_USER: admin
+      SEED_ADMIN_PASS: admin123
+    networks: [appnet]
+
+  backend2:
+    profiles: [lb]
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_started
+      redis:
+        condition: service_started
+    environment:
+      PORT: 3000
+      HOST: 0.0.0.0
+      INSTANCE_ID: backend-2
+      DATABASE_URL: postgres://app:app@postgres:5432/appdb
+      MONGO_URI: mongodb://mongo:27017/crm_demo
+      REDIS_URL: redis://redis:6379
+      ENABLE_REDIS: "true"
+      SEED_ADMIN_USER: admin
+      SEED_ADMIN_PASS: admin123
+    networks: [appnet]
+
+  backend3:
+    profiles: [lb]
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_started
+      redis:
+        condition: service_started
+    environment:
+      PORT: 3000
+      HOST: 0.0.0.0
+      INSTANCE_ID: backend-3-backup
+      DATABASE_URL: postgres://app:app@postgres:5432/appdb
+      MONGO_URI: mongodb://mongo:27017/crm_demo
+      REDIS_URL: redis://redis:6379
+      ENABLE_REDIS: "true"
+      SEED_ADMIN_USER: admin
+      SEED_ADMIN_PASS: admin123
+    networks: [appnet]
+
+  nginx:
+    profiles: [lb]
+    image: nginx:1.27-alpine
+    depends_on:
+      - backend1
+      - backend2
+      - backend3
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8080:80"
+    networks: [appnet]
+
+  haproxy:
+    profiles: [haproxy]
+    image: haproxy:2.9-alpine
+    depends_on:
+      - backend1
+      - backend2
+      - backend3
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "8081:8080"
+    networks: [appnet]
+
+volumes:
+  pgdata:
+  mongodata:
+
+networks:
+  appnet:
+    driver: bridge
